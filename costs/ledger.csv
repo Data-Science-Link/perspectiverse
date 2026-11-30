@@ -265,3 +265,6 @@ run_id,run_started_utc,date_utc,trigger,service,model,calls,failed_calls,input_t
 46279673803,2026-11-29T15:43:17Z,2026-11-29,schedule,deepinfra,meta-llama/Llama-3.3-70B-Instruct-Turbo,1614,1614,0,0,0,reported,100000,85,0,0,0,0,0,1614,
 46279673803,2026-11-29T15:43:17Z,2026-11-29,schedule,typesafe-jev,jev-1.14.0,762,0,739327,66294,0.03105173,computed,100000,85,0,0,0,0.03105173,0,0,
 46279673803,2026-11-29T15:43:17Z,2026-11-29,schedule,cloudflare-r2,r2-standard,3,0,0,0,0,computed,100000,85,122531840,1,2,0.00006649,0,0,
+46494984852,2026-11-30T19:31:21Z,2026-11-30,schedule,deepinfra,meta-llama/Llama-3.3-70B-Instruct-Turbo,1640,1640,0,0,0,reported,100000,85,0,0,0,0,0,1640,
+46494984852,2026-11-30T19:31:21Z,2026-11-30,schedule,typesafe-jev,jev-1.14.0,764,0,746089,66468,0.03133574,computed,100000,85,0,0,0,0.03133574,0,0,
+46494984852,2026-11-30T19:31:21Z,2026-11-30,schedule,cloudflare-r2,r2-standard,3,0,0,0,0,computed,100000,85,122531840,1,2,0.00006649,0,0,

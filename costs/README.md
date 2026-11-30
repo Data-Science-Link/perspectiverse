@@ -16,6 +16,7 @@ One bar per UTC day. The main label is production billed spend for that day (tar
 
 | ISO week | runs | LLM $ | Jev $ | R2 $ | total $ | posts processed | planets published | $ per 1,000 posts | $ per planet |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2026-W49 | 1 | 0.00 | 0.03133574 | 0.00 | 0.03133574 | 100000 | 85 | 0.00031336 | 0.00036866 |
 | 2026-W48 | 8 | 0.00 | 0.24932883 | 0.00 | 0.24932883 | 800000 | 685 | 0.00031166 | 0.00036398 |
 | 2026-W47 | 11 | 0.00 | 0.34334694 | 0.00 | 0.34334694 | 1100000 | 889 | 0.00031213 | 0.00038622 |
 | 2026-W46 | 7 | 0.36398834 | 0.21255074 | 0.00 | 0.57653908 | 700000 | 517 | 0.00082363 | 0.00111516 |
@@ -27,8 +28,8 @@ One bar per UTC day. The main label is production billed spend for that day (tar
 
 ## Last 30 days
 
-Runs whose `date_utc` is on or after 2026-10-30 (through 2026-11-29).
+Runs whose `date_utc` is on or after 2026-10-31 (through 2026-11-30).
 
 | runs | LLM $ | Jev $ | R2 $ | total $ | posts processed | planets published | $ per 1,000 posts | $ per planet |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 41 | 1.9997062 | 1.26655874 | 0.00 | 3.26626494 | 4100000 | 3247 | 0.00079665 | 0.00100593 |
+| 40 | 1.78254128 | 1.23370785 | 0.00 | 3.01624913 | 4000000 | 3178 | 0.00075406 | 0.0009491 |
