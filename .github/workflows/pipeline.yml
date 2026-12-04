@@ -1,18 +1,19 @@
 name: Daily Discourse Pipeline
 
 on:
-  schedule:
-    # Staggered UTC slots (#96): GitHub often creates scheduled runs 5–7h after the
-    # cron time under load (docs + actions/runner#4468). All slots share the schedule
-    # guard so the first run that actually starts does the work; later ones no-op.
-    # No cron before 06:17 UTC — an on-time early run could lock a thin UTC day in
-    # live.py (fetched_days). At 5–7h delay the first created run lands ~11–13 UTC
-    # (6–8 AM CT), before the 10 AM CT product deadline; on-time 06:17 matches today.
-    - cron: "17 6 * * *"
-    - cron: "47 7 * * *"
-    - cron: "17 9 * * *"
-    - cron: "47 10 * * *"
-    - cron: "17 12 * * *"
+  # PAUSED 2026-12-04 per Michael (#321): no daily DeepInfra spend. To re-enable, uncomment the schedule block below and run gh workflow enable 367805615.
+  # schedule:
+  #   # Staggered UTC slots (#96): GitHub often creates scheduled runs 5–7h after the
+  #   # cron time under load (docs + actions/runner#4468). All slots share the schedule
+  #   # guard so the first run that actually starts does the work; later ones no-op.
+  #   # No cron before 06:17 UTC — an on-time early run could lock a thin UTC day in
+  #   # live.py (fetched_days). At 5–7h delay the first created run lands ~11–13 UTC
+  #   # (6–8 AM CT), before the 10 AM CT product deadline; on-time 06:17 matches today.
+  #   - cron: "17 6 * * *"
+  #   - cron: "47 7 * * *"
+  #   - cron: "17 9 * * *"
+  #   - cron: "47 10 * * *"
+  #   - cron: "17 12 * * *"
   # No push trigger. A merge to main runs free checks only (Tests, Frontend,
   # Security Audit, Pages). Paid live work stays on the schedule or a
   # deliberate workflow_dispatch. Gating each step with

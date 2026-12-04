@@ -10,6 +10,7 @@ old per-post path.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -118,6 +119,26 @@ EXPECTED_CRONS = (
     "47 10 * * *",
     "17 12 * * *",
 )
+
+PAUSED_NOTE_SNIPPET = "PAUSED 2026-12-04 per Michael (#321)"
+_COMMENTED_CRON_RE = re.compile(r'#\s*-\s*cron:\s*"([^"]+)"')
+ALLOWED_PIPELINE_TRIGGERS = frozenset(
+    (frozenset({"workflow_dispatch"}), frozenset({"schedule", "workflow_dispatch"}))
+)
+
+
+def _commented_schedule_crons(workflow_text: str) -> tuple[str, ...]:
+    """Parse ``#   - cron: "..."`` lines from a paused (commented) schedule block."""
+    return tuple(_COMMENTED_CRON_RE.findall(workflow_text))
+
+
+def _assert_schedule_crons(triggers: dict, workflow_text: str) -> None:
+    """Active schedule uses YAML; paused schedule keeps the same crons in comments."""
+    if "schedule" in triggers:
+        assert tuple(item["cron"] for item in triggers["schedule"]) == EXPECTED_CRONS
+        return
+    assert PAUSED_NOTE_SNIPPET in workflow_text
+    assert _commented_schedule_crons(workflow_text) == EXPECTED_CRONS
 
 
 def _document(path: Path) -> dict:
@@ -251,7 +272,7 @@ def _running_names(ctx: Ctx) -> list[str]:
 def test_push_does_not_start_the_pipeline_and_tests_still_cover_main():
     triggers = _on_block(_document(WORKFLOW))
     assert "push" not in triggers
-    assert set(triggers) == {"schedule", "workflow_dispatch"}
+    assert frozenset(triggers) in ALLOWED_PIPELINE_TRIGGERS
     header = WORKFLOW.read_text(encoding="utf-8").split("concurrency:", 1)[0]
     assert "\n  push:" not in header
 
@@ -316,8 +337,9 @@ def test_spend_stop_usd_defaults_empty_and_only_dispatch_sets_cap_override():
 
 
 def test_schedule_step_conditions_and_crons_are_unchanged():
+    workflow_text = WORKFLOW.read_text(encoding="utf-8")
     triggers = _on_block(_document(WORKFLOW))
-    assert tuple(item["cron"] for item in triggers["schedule"]) == EXPECTED_CRONS
+    _assert_schedule_crons(triggers, workflow_text)
     steps = _steps()
     assert [step["name"] for step in steps] == list(EXPECTED_IF)
     for step in steps:
