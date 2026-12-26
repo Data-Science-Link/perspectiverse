@@ -1,0 +1,14 @@
+# Product-repo starter. Canonical routing lives in the pinned template tag (#156).
+# Defaults: https://github.com/Data-Science-Link/software_factory_template/blob/v0.1.5/.factory/models.yaml
+# Owner-only: workers must not edit.
+
+models:
+  - id: deepseek-ai/DeepSeek-V4-Flash-0731
+    provider: deepinfra
+    notes: Override here only when this repo diverges from the pinned template.
+
+budget:
+  deepinfra_monthly_limit_usd: 10
+  issue_cap_usd: 1.00
+  issue_target_usd: 0.15
+  # factory/budget.yml (when added): monthly_usd 10, weekly_usd 2.50 (#169 D4)
