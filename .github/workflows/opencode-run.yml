@@ -15,7 +15,7 @@ jobs:
       github.event.action == 'created' &&
       startsWith(github.event.comment.body, '/oc') &&
       !startsWith(github.event.comment.body, '/oc spec') &&
-      github.event.comment.user.login == 'YOUR_OWNER_GITHUB_LOGIN' &&
+      github.event.comment.user.login == 'Data-Science-Link' &&
       github.event.comment.author_association == 'OWNER' &&
       github.event.issue.pull_request == null
     permissions:
@@ -23,8 +23,8 @@ jobs:
       contents: write
       issues: write
       pull-requests: write
-    uses: Data-Science-Link/software_factory_template/.github/workflows/reusable-opencode-run.yml@v0.1.6
+    uses: Data-Science-Link/software_factory_template/.github/workflows/reusable-opencode-run.yml@v0.1.7
     secrets: inherit
     with:
-      factory_ref: v0.1.6
-      owner_login: YOUR_OWNER_GITHUB_LOGIN
+      factory_ref: v0.1.7
+      owner_login: Data-Science-Link
