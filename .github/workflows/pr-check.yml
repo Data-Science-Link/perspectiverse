@@ -1,0 +1,18 @@
+# Thin product-repo workflow: paste into .github/workflows/pr-check.yml (owner paste).
+name: pr-check
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions: {}
+
+jobs:
+  factory-pr-check:
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: Data-Science-Link/software_factory_template/.github/workflows/reusable-pr-check.yml@v0.1.6
+    secrets: inherit
+    with:
+      factory_ref: v0.1.6
