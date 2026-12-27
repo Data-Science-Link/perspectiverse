@@ -1,0 +1,29 @@
+# Thin product-repo workflow: paste into .github/workflows/opencode-spec.yml (owner paste).
+# Requires DEEPINFRA_API_KEY and repo variable FACTORY_DEEPINFRA_KEY_NAME in this repository.
+name: opencode-spec
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions: {}
+
+jobs:
+  factory-spec:
+    if: >-
+      github.event_name == 'issue_comment' &&
+      github.event.action == 'created' &&
+      startsWith(github.event.comment.body, '/oc spec') &&
+      github.event.comment.user.login == 'Data-Science-Link' &&
+      github.event.comment.author_association == 'OWNER' &&
+      github.event.issue.pull_request == null
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+      pull-requests: write
+    uses: Data-Science-Link/software_factory_template/.github/workflows/reusable-opencode-spec.yml@v0.1.7
+    secrets: inherit
+    with:
+      factory_ref: v0.1.7
+      owner_login: Data-Science-Link
