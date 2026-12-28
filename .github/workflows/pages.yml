@@ -5,14 +5,16 @@ on:
     branches: [main, data-snapshot]
   workflow_dispatch:
   # Pushes to data-snapshot use GITHUB_TOKEN, which does not start push workflows.
-  # workflow_run still runs after Daily Discourse Pipeline (schedule or workflow_dispatch).
+  # workflow_run still runs after Daily Discourse Pipeline (schedule or workflow_dispatch)
+  # and after a successful factory-site run, so /factory/ stays on the Pages site.
   # A push to main does not start that pipeline.
   workflow_run:
-    workflows: ["Daily Discourse Pipeline"]
+    workflows: ["Daily Discourse Pipeline", "factory-site"]
     types: [completed]
 
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 
@@ -22,8 +24,9 @@ concurrency:
 
 jobs:
   build:
-    # workflow_run fires for every conclusion. Deploy only after a successful pipeline.
-    # push and workflow_dispatch are unchanged. deploy needs this job, so a skip here skips deploy.
+    # workflow_run fires for every conclusion. Deploy only after a successful pipeline
+    # or factory-site run. push and workflow_dispatch are unchanged. deploy needs this
+    # job, so a skip here skips deploy.
     if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     steps:
@@ -55,6 +58,56 @@ jobs:
         env:
           GITHUB_PAGES: "true"
         run: npm run build
+
+      # actions/download-artifact@v8.0.2 has no workflow: / workflow-conclusion: inputs.
+      # Resolve the latest successful factory-site.yml run, then download by run-id.
+      - name: Resolve latest successful factory-site run
+        id: factory_site_run
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          run_id="$(gh api \
+            "repos/${GITHUB_REPOSITORY}/actions/workflows/factory-site.yml/runs?status=success&per_page=1" \
+            --jq '.workflow_runs[0].id // empty')"
+          if [ -z "${run_id}" ]; then
+            echo "No successful factory-site.yml run found; skipping factory dashboard merge."
+            exit 1
+          fi
+          echo "Latest successful factory-site run: ${run_id}"
+          echo "run_id=${run_id}" >> "${GITHUB_OUTPUT}"
+
+      - name: Download factory-site-bundle (optional)
+        id: download_factory_bundle
+        if: steps.factory_site_run.outcome == 'success' && steps.factory_site_run.outputs.run_id != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          name: factory-site-bundle
+          path: factory-site-bundle
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ steps.factory_site_run.outputs.run_id }}
+
+      - name: Merge factory dashboard under /factory/
+        if: steps.download_factory_bundle.outcome == 'success'
+        run: |
+          set -euo pipefail
+          bundle="factory-site-bundle"
+          dest="dist"
+          if [ ! -d "${bundle}" ] || [ -z "$(find "${bundle}" -mindepth 1 -print -quit)" ]; then
+            echo "factory-site-bundle is missing or empty; leaving ${dest}/ unchanged."
+            exit 0
+          fi
+          if [ ! -d "${dest}" ]; then
+            echo "${dest}/ is missing after the Perspectiverse build; skipping factory merge."
+            exit 0
+          fi
+          # Replace only dist/factory/. Leave the rest of the Perspectiverse build alone.
+          rm -rf "${dest}/factory"
+          mkdir -p "${dest}/factory"
+          cp -a "${bundle}/." "${dest}/factory/"
+          echo "Merged factory dashboard into ${dest}/factory/"
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
