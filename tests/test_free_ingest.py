@@ -18,6 +18,15 @@ from pipeline.jev import classify_planet_section, reset_jev_state
 from pipeline.settings import load_settings
 
 
+def test_production_corpus_targets_are_unchanged():
+    """The production corpus target stays at 100,000 posts."""
+    from pipeline.corpus import CLAIM_TARGET, TARGET_POSTS
+
+    assert CLAIM_TARGET == 100_000
+    assert TARGET_POSTS == 100_000
+    assert TARGET_POSTS == CLAIM_TARGET
+
+
 def test_free_ingest_defaults_off(tmp_path, monkeypatch):
     """A config that omits the key stays on the old path.
 
@@ -604,7 +613,7 @@ def _seed_posts(db, count, *, scored: bool, old_uri: str):
     connection.close()
 
 
-def _run_schedule_like(monkeypatch, tmp_path, *, env):
+def _run_schedule_like(monkeypatch, tmp_path, *, env, sample_size=None):
     """Run ``run_live`` the way the workflow's live step loads settings."""
     from pipeline.live import run_live
     from pipeline.spend_cap import reset_day_state
@@ -653,41 +662,42 @@ def _run_schedule_like(monkeypatch, tmp_path, *, env):
 
     monkeypatch.setattr("pipeline.live._build_topics", build)
     config = tmp_path / "pipeline.yaml"
-    config.write_text(
-        "\n".join(
-            [
-                "free_ingest: false",
-                "window_hours: 168",
-                "seed: 0",
-                "catalog_size: 10",
-                "min_cluster_size: 5",
-                "cluster_backend: lexical",
-                "label_backend: heuristic",
-                "representative_posts: 12",
-            ]
-        ),
-        encoding="utf-8",
-    )
+    lines = [
+        "free_ingest: false",
+        "window_hours: 168",
+        "seed: 0",
+        "catalog_size: 10",
+        "min_cluster_size: 5",
+        "cluster_backend: lexical",
+        "label_backend: heuristic",
+        "representative_posts: 12",
+    ]
+    if sample_size is not None:
+        lines.append(f"sample_size: {sample_size}")
+    config.write_text("\n".join(lines), encoding="utf-8")
     run_live(output=tmp_path / "data.json", config=config, db_path=tmp_path / "live.db")
     return handed, planet_calls, topups
 
 
 @pytest.mark.parametrize(
-    ("count", "scored", "expect_fetch"),
+    ("count", "target", "scored", "expect_fetch"),
     [
-        (8_500, True, True),
-        (100_000, False, False),
+        (10, 50, True, True),
+        (50, 50, False, False),
     ],
 )
 def test_default_schedule_path_makes_zero_per_post_jev_calls(
-    monkeypatch, tmp_path, count, scored, expect_fetch
+    monkeypatch, tmp_path, count, target, scored, expect_fetch
 ):
     """The schedule env must not reach ``apply_jev`` on stored or fetched posts.
 
-    8,500 scored rows are the Oct 17 corpus shape: the old path would still
-    fetch the gap to 100K and score that morning batch before any top-up.
-    100,000 unscored rows are a free-ingest publish: the old path would score
-    them in that same ``apply_jev`` and hit the $1 stop.
+    A small corpus target keeps this fast while still exercising both guard
+    branches. ``count < target`` (scored rows) is the Oct 17 corpus shape: the
+    old path would still fetch the gap and score that morning batch before any
+    top-up. ``count == target`` (unscored rows) is a free-ingest publish: the
+    old path would score them in that same ``apply_jev`` and hit the $1 stop.
+    Production keeps ``TARGET_POSTS == 100_000``; see
+    ``test_production_corpus_targets_are_unchanged``.
     """
     import sqlite3
 
@@ -711,7 +721,9 @@ def test_default_schedule_path_makes_zero_per_post_jev_calls(
         return []
 
     monkeypatch.setattr("pipeline.free_ingest.extract_posts", fake_extract)
-    handed, planet_calls, topups = _run_schedule_like(monkeypatch, tmp_path, env="1")
+    handed, planet_calls, topups = _run_schedule_like(
+        monkeypatch, tmp_path, env="1", sample_size=target
+    )
     assert handed == []
     assert topups == []
     assert planet_calls == [1]
