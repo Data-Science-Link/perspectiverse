@@ -27,8 +27,8 @@ jobs:
       id-token: write
       issues: read
       pages: write
-    uses: Data-Science-Link/software_factory_template/.github/workflows/reusable-factory-site.yml@v0.1.8
+    uses: Data-Science-Link/software_factory_template/.github/workflows/reusable-factory-site.yml@v0
     secrets: inherit
     with:
-      factory_ref: v0.1.8
+      factory_ref: v0
       # deploy_mode: artifact-only  # optional; default auto detects other deploy-pages workflows

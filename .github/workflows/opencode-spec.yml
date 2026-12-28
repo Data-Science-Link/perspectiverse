@@ -22,8 +22,8 @@ jobs:
       contents: read
       issues: write
       pull-requests: write
-    uses: Data-Science-Link/software_factory_template/.github/workflows/reusable-opencode-spec.yml@v0.1.8
+    uses: Data-Science-Link/software_factory_template/.github/workflows/reusable-opencode-spec.yml@v0
     secrets: inherit
     with:
-      factory_ref: v0.1.8
+      factory_ref: v0
       owner_login: Data-Science-Link
