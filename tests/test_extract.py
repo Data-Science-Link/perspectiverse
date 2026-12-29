@@ -110,6 +110,54 @@ def test_normalize_post_requires_text_and_time():
     assert normalize_post({"uri": "at://x"}) is None
 
 
+def test_extract_skips_unparsable_timestamp_and_keeps_others():
+    now = datetime(2026, 12, 29, 12, tzinfo=timezone.utc)
+    fresh = "2026-12-29T10:00:00Z"
+
+    def fetch(query, cursor, limit):
+        del query, cursor, limit
+        return {
+            "posts": [
+                _post("at://good-1", fresh),
+                _post("at://bad", "yesterday"),
+                _post("at://good-2", fresh),
+            ]
+        }
+
+    posts = extract_posts(
+        sample_size=10,
+        window_hours=24,
+        queries=["the"],
+        fetch=fetch,
+        now=now,
+        subsample=False,
+    )
+    assert [post["uri"] for post in posts] == ["at://good-1", "at://good-2"]
+
+
+def test_extract_keeps_non_numeric_like_count_as_zero():
+    now = datetime(2026, 12, 29, 12, tzinfo=timezone.utc)
+    fresh = "2026-12-29T10:00:00Z"
+    bad = _post("at://bad-likes", fresh)
+    bad["likeCount"] = "n/a"
+
+    def fetch(query, cursor, limit):
+        del query, cursor, limit
+        return {"posts": [_post("at://good", fresh), bad]}
+
+    posts = extract_posts(
+        sample_size=10,
+        window_hours=24,
+        queries=["the"],
+        fetch=fetch,
+        now=now,
+        subsample=False,
+    )
+    likes = {post["uri"]: post["likes"] for post in posts}
+    assert likes["at://good"] == 4
+    assert likes["at://bad-likes"] == 0
+
+
 def test_extract_follows_cursor_until_the_window_is_full():
     now = datetime(2026, 9, 26, tzinfo=timezone.utc)
     fresh = (now - timedelta(hours=3)).strftime("%Y-%m-%dT%H:%M:%SZ")

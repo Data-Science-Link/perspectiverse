@@ -106,7 +106,10 @@ def extract_posts(
                     if cache_reused is not None and cache_uris is not None and post["uri"] in cache_uris:
                         cache_reused.add(post["uri"])
                     continue
-                created = _parse_time(post["created_at"])
+                try:
+                    created = _parse_time(post["created_at"])
+                except (TypeError, ValueError):
+                    continue
                 if since is None and until is None:
                     outside = created < lower or created > moment + timedelta(hours=1)
                 else:
@@ -211,11 +214,15 @@ def normalize_post(raw: dict) -> dict | None:
     if not uri or not text or not created:
         return None
     likes = raw.get("likeCount", raw.get("likes", 0)) or 0
+    try:
+        likes = int(likes)
+    except (TypeError, ValueError):
+        likes = 0
     return {
         "uri": str(uri),
         "author": str(handle),
         "text": str(text),
-        "likes": int(likes),
+        "likes": likes,
         "created_at": str(created),
     }
 
