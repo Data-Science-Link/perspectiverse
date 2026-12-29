@@ -66,6 +66,10 @@ def read_json_value(url: str, *, timeout: float, data: bytes | None = None, head
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:  # nosec B310
             body = response.read().decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise RuntimeError(
+            f"Response body from {urllib.parse.urlparse(url).hostname} is not valid UTF-8"
+        ) from exc
     except urllib.error.HTTPError as exc:
         # Keep model and usage when a provider returns them on an error.
         # The message stays the same so callers can keep matching "HTTP 429".
@@ -76,7 +80,12 @@ def read_json_value(url: str, *, timeout: float, data: bytes | None = None, head
         raise error from exc
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
         raise RuntimeError(f"Request failed for {urllib.parse.urlparse(url).hostname}: {exc}") from exc
-    return json.loads(body)
+    try:
+        return json.loads(body)
+    except json.JSONDecodeError as exc:
+        raise RuntimeError(
+            f"Response body from {urllib.parse.urlparse(url).hostname} is not valid JSON"
+        ) from exc
 
 
 def read_json(url: str, *, timeout: float, data: bytes | None = None, headers: dict[str, str] | None = None) -> dict:
