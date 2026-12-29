@@ -147,6 +147,9 @@ FILL_MAX_LOOKBACK_DAYS = 120
 # Days in a row whose search returned zero posts. A window that only repeats
 # URIs already in the corpus does not count, and the walk keeps going.
 FILL_EMPTY_WINDOWS_STOP = 14
+# Write the in-memory fill posts to the database every time this many new
+# quality posts accumulate, so a cancel or timeout keeps whatever was scored.
+FILL_PROGRESS_SAVE_EVERY = 5000
 ENV_JOB_STARTED_AT = "PERSPECTIVERSE_JOB_STARTED_AT"
 
 
@@ -784,6 +787,24 @@ def _fill_claims_by_day(
     empty_streak = 0
     stop_reason = "lookback limit"
     day = moment.date()
+    last_saved = len(result)
+
+    def _save_progress() -> None:
+        """Persist the in-memory corpus so a cancel or timeout keeps the posts.
+
+        Best effort: a database failure is logged and the fill continues, so a
+        transient write error cannot discard the whole run.
+        """
+        nonlocal last_saved
+        if connection is None:
+            return
+        if len(result) - last_saved < FILL_PROGRESS_SAVE_EVERY:
+            return
+        try:
+            write_quality_posts(connection, corpus_posts)
+            last_saved = len(result)
+        except Exception as exc:
+            print(f"WARNING: Fill progress save skipped: {exc}", file=sys.stderr)
 
     def _log_window(since: datetime, until: datetime, posts: int, *, note: str = "") -> None:
         extra = f" {note}" if note else ""
@@ -933,6 +954,7 @@ def _fill_claims_by_day(
                         kept=len(result),
                     )
                 _log_window(since, until, len(fresh))
+                _save_progress()
             else:
                 stop_reason = f"lookback limit ({FILL_MAX_LOOKBACK_DAYS} days)"
     finally:

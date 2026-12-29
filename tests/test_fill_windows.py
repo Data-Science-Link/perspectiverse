@@ -8,6 +8,7 @@ import pytest
 from pipeline.live import (
     FILL_EMPTY_WINDOWS_STOP,
     FILL_JOB_MARGIN_MINUTES,
+    FILL_PROGRESS_SAVE_EVERY,
     PIPELINE_JOB_LIMIT_MINUTES,
     _collect_posts,
     _fill_claims_by_day,
@@ -16,6 +17,7 @@ from pipeline.live import (
 from pipeline.schema import SYSTEM_SIZE
 from pipeline.settings import DEFAULTS
 from pipeline.spend_cap import SpendCapExceeded
+from pipeline.store import connect, load_posts
 
 
 NOW = datetime(2026, 10, 16, 18, tzinfo=timezone.utc)
@@ -390,3 +392,109 @@ def test_scheduled_collect_does_not_walk_date_windows(monkeypatch, tmp_path):
     connection.close()
     assert refreshed is True
     assert [post["uri"] for post in cleaned] == ["at://today"]
+
+
+def test_fill_progress_is_saved_periodically(monkeypatch, tmp_path):
+    """Every FILL_PROGRESS_SAVE_EVERY new claims are written to the database."""
+    monkeypatch.setattr("pipeline.live.FILL_PROGRESS_SAVE_EVERY", 2)
+
+    def fake_extract(**kwargs):
+        since = kwargs["since"]
+        return [_post(since + timedelta(hours=3), f"at://day/{since.date().isoformat()}")]
+
+    monkeypatch.setattr("pipeline.live.extract_posts", fake_extract)
+    monkeypatch.setattr("pipeline.live.apply_jev", _mark_claims)
+    monkeypatch.setattr("pipeline.live.guard_before_paid_call", lambda _kind: None)
+    connection = connect(tmp_path / "live.db")
+    try:
+        _fill_claims_by_day(
+            [],
+            target=6,
+            settings=_settings(),
+            connection=connection,
+            corpus_posts=[],
+            now=NOW,
+            clock=lambda: NOW,
+        )
+        stored = load_posts(connection)
+    finally:
+        connection.close()
+    assert len(stored) == 6
+    assert {post["uri"] for post in stored} == {
+        "at://day/2026-10-16",
+        "at://day/2026-10-15",
+        "at://day/2026-10-14",
+        "at://day/2026-10-13",
+        "at://day/2026-10-12",
+        "at://day/2026-10-11",
+    }
+
+
+def test_cancelled_fill_preserves_partial_results(monkeypatch, tmp_path):
+    """A cancel partway through a fill leaves more posts than the starting count."""
+    monkeypatch.setattr("pipeline.live.FILL_PROGRESS_SAVE_EVERY", 1)
+    starting = _post(NOW - timedelta(days=1), "at://starting")
+    starting["is_claim"] = True
+    starting["section"] = "Politics"
+    starting["clean_text"] = starting["text"]
+    monkeypatch.setenv("PERSPECTIVERSE_JOB_STARTED_AT", NOW.strftime("%Y-%m-%dT%H:%M:%SZ"))
+    ticks = {"n": 0}
+
+    def fake_extract(**kwargs):
+        since = kwargs["since"]
+        return [_post(since + timedelta(hours=3), f"at://day/{since.date().isoformat()}")]
+
+    def clock():
+        ticks["n"] += 1
+        if ticks["n"] == 1:
+            return NOW
+        return NOW + timedelta(minutes=PIPELINE_JOB_LIMIT_MINUTES)
+
+    monkeypatch.setattr("pipeline.live.extract_posts", fake_extract)
+    monkeypatch.setattr("pipeline.live.apply_jev", _mark_claims)
+    monkeypatch.setattr("pipeline.live.guard_before_paid_call", lambda _kind: None)
+    connection = connect(tmp_path / "live.db")
+    try:
+        _fill_claims_by_day(
+            [starting],
+            target=10,
+            settings=_settings(),
+            connection=connection,
+            corpus_posts=[starting],
+            now=NOW,
+            clock=clock,
+        )
+        stored = load_posts(connection)
+    finally:
+        connection.close()
+    assert len(stored) > 1
+
+
+def test_fill_stops_before_any_new_posts_when_cancelled_immediately(monkeypatch, tmp_path):
+    """A cancel before any new posts leaves the stored count unchanged."""
+    monkeypatch.setattr("pipeline.live.FILL_PROGRESS_SAVE_EVERY", 1)
+    calls = {"n": 0}
+
+    def fake_extract(**_kwargs):
+        calls["n"] += 1
+        raise AssertionError("no search once the job margin is gone")
+
+    monkeypatch.setattr("pipeline.live.extract_posts", fake_extract)
+    started = NOW - timedelta(minutes=PIPELINE_JOB_LIMIT_MINUTES - FILL_JOB_MARGIN_MINUTES)
+    monkeypatch.setenv("PERSPECTIVERSE_JOB_STARTED_AT", started.strftime("%Y-%m-%dT%H:%M:%SZ"))
+    connection = connect(tmp_path / "live.db")
+    try:
+        _fill_claims_by_day(
+            [],
+            target=10,
+            settings=_settings(),
+            connection=connection,
+            corpus_posts=[],
+            now=NOW,
+            clock=lambda: NOW,
+        )
+        stored = load_posts(connection)
+    finally:
+        connection.close()
+    assert calls["n"] == 0
+    assert len(stored) == 0
