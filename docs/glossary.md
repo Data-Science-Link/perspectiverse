@@ -16,7 +16,7 @@ Words used in the README, the pipeline, and the frontend. The published JSON con
 
 **Claim.** A public position on an event, policy, institution, or shared issue. Jev keeps a post when the claim score is at least 0.5 (`CLAIM_THRESHOLD` in [`pipeline/jev.py`](../pipeline/jev.py)). The field on a stored post is `is_claim`. Personal asides, jokes, and small talk are not claims. On a live Bluesky run they are not written into the corpus.
 
-**Corpus window.** The retained posts: up to 10,000 claims (`CLAIM_TARGET` in [`pipeline/corpus.py`](../pipeline/corpus.py)) from the last 168 hours (`WINDOW_HOURS`). Stored as SQLite `pipeline/data/live_corpus.db`. Each later day drops posts older than the window and searches only the new day. The file lives in private R2 when the `R2_*` secrets are set; otherwise it is committed on `data-snapshot`.
+**Corpus window.** The retained posts: up to 100,000 claims (`CLAIM_TARGET` in [`pipeline/corpus.py`](../pipeline/corpus.py)) from the last 168 hours (`WINDOW_HOURS`). Stored as SQLite `pipeline/data/live_corpus.db`. Each later day drops posts older than the window and searches only the new day. The file lives in private R2 when the `R2_*` secrets are set; otherwise it is committed on `data-snapshot`.
 
 **Jev.** The decision model in [`pipeline/jev.py`](../pipeline/jev.py) (`api.typesafe.ai`, default model `jev-latest`). One call per post can return a spam score, a section, and a claim score. It does not name planets or write steelmans. Turned on with `TYPESAFE_API_KEY`.
 
